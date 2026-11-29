@@ -560,6 +560,9 @@ def solve(url, browser=None):
             host = (urlparse(s['u']).hostname or '').lower()
             # XSRF-TOKEN lands while still on the shortlink page, so the article
             # host must be reached before the replay has a valid origin.
+            # For non-safelink redirects (no XSRF), just wait for host change.
+            if host and host != start_host:
+                return s
             return s if s['x'] and host and host != start_host else None
 
         # The session cookie arrives with the document headers, long before
@@ -573,7 +576,16 @@ def solve(url, browser=None):
 
         if not st['x']:
             ok('bukan safelink \u00b7 ' + st['u'])
-            return _finish(url, chain, st['u'], total, tab)
+            # follow redirects until URL stabilizes
+            final = st['u']
+            for _ in range(10):
+                tab.send('Page.navigate', {'url': final})
+                time.sleep(2)
+                s2 = tab.state()
+                if not s2 or s2['u'] == final:
+                    break
+                final = s2['u']
+            return _finish(url, chain, final, total, tab)
 
         ok('safelink terbuka \u00b7 ' + (st['t'] or '')[:52])
         step(2, total, 'replay api (session \u2192 verify \u2192 go)')
