@@ -99,7 +99,7 @@ function InputCard({value, onChange, onSubmit, disabled, direct, setDirect, supp
         <div style={styles.supportRow}>
           <span style={styles.supportLabel}>Didukung</span>
           {support.map(s => {
-            const on = value.toLowerCase().includes(s.host)
+            const on = s.match.some(m => value.toLowerCase().includes(m))
             return (
               <span key={s.host} title={s.note} style={on ? {...styles.chip, ...styles.chipOn} : styles.chip}>
                 {s.host}
@@ -168,7 +168,7 @@ function ResultCard({result, onCopy, onOpen}) {
       </div>
       {result.provider && (
         <div style={styles.resRow}>
-          <span style={styles.resLabel}>Shortlink</span>
+          <span style={styles.resLabel}>Provider</span>
           <span style={styles.resVal}>{result.provider.name} · {result.provider.kind}</span>
         </div>
       )}

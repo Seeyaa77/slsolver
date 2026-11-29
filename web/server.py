@@ -44,22 +44,18 @@ def cors(resp):
 # --------------------------------------------------------------- support
 # Shown in the UI so the input does not look like it accepts anything.
 SUPPORT = [
-    {'host': 'sfl.gl', 'name': 'SafelinkU', 'kind': 'safelink',
-     'note': 'replay api session/verify/go, lalu ikuti halaman hop'},
-    {'host': 'safelinku', 'name': 'SafelinkU', 'kind': 'safelink',
-     'note': 'replay api session/verify/go, lalu ikuti halaman hop'},
-    {'host': 'move2link.co', 'name': 'Move2link', 'kind': 'tugas',
-     'note': 'Turnstile + 3 halaman tugas, lalu gate go.move2link.co'},
-    {'host': 'go.move2link.co', 'name': 'Move2link gate', 'kind': 'gate',
-     'note': 'link beku: klik Continue to Destination'},
+    {'host': 'safelinku', 'match': ['sfl.gl', 'safelinku'], 'name': 'SafelinkU',
+     'kind': 'safelink', 'note': 'api session → verify → go, lalu halaman hop'},
+    {'host': 'move2link', 'match': ['move2link.co'], 'name': 'Move2link',
+     'kind': 'tugas + gate', 'note': 'Turnstile + 3 halaman tugas, lalu gate go.move2link.co'},
 ]
 
 def detect(url):
     host = (urlparse(url).hostname or '').lower()
     for item in SUPPORT:
-        if item['host'] in host:
+        if any(m in host for m in item['match']):
             return item
-    return {'host': host, 'name': 'redirect', 'kind': 'umum',
+    return {'host': host, 'match': [host], 'name': 'redirect', 'kind': 'umum',
             'note': 'ikuti rantai redirect sampai stabil'}
 
 # --------------------------------------------------------------- job store
