@@ -23,3 +23,5 @@ Thumbs.db
 # test artifacts
 test_*.py
 *.pyc
+web/server.err
+web/server.log
