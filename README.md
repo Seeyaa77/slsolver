@@ -2,7 +2,9 @@
 
 Bypass shortlink ke tujuan asli (MediaFire, dll).
 
-## Shortlink yang didukung
+## Provider yang didukung
+Dua provider safelink: **SafelinkU** dan **Move2link**.
+
 | Input | Provider | Alur |
 |---|---|---|
 | `sfl.gl/...`, `*.safelinku` | SafelinkU | replay api session → verify → go, lalu baca halaman hop |
@@ -13,8 +15,8 @@ Bypass shortlink ke tujuan asli (MediaFire, dll).
 ## Fitur
 - **Destinasi final** — mengembalikan URL tujuan asli dari shortlink
 - **Direct link MediaFire (opsional)** — ambil tautan unduhan langsung tanpa probe HEAD yang membakar token one-shot
-- **Browser warm** — simpan sesi Chrome antara request, job ke-2+ melewati Cloudflare (~3-5s vs ~25s cold)
-- **Cepat di move2link** — timer halaman tugas dipercepat 2x (batas aman gate dwell ~10s/halaman), 98s → ~49s
+- **Browser warm** — simpan sesi Chrome antara request, job ke-2+ melewati Cloudflare (~9s vs ~24s cold); cf_clearance dipertahankan per host jadi ganti-ganti provider tidak bayar challenge lagi
+- **Cepat di move2link** — timer halaman tugas dipercepat 2x (batas aman gate dwell ~10s/halaman) dan klik tombol asli didahulukan, 98s → ~41-48s
 - **CLI + Web UI** — pakai lewat terminal atau browser
 
 ## Arsitektur
@@ -120,4 +122,4 @@ Dockerfile               # multi-stage build (UI + Python + Chromium)
 ```
 
 ## Lisensi
-MIT
+MIT — lihat [LICENSE](LICENSE). Copyright (c) 2026 lieyrism.
