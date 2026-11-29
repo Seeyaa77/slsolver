@@ -12,8 +12,11 @@ usage:
     python slsolver.py <shortlink>           # headless by default
     python slsolver.py <shortlink> --headed  # watch the browser
 
-flags: --headed --json --direct --dump --keep --timeout=SEC --profile=DIR
+flags: --headed --json --direct --dump --timeout=SEC --profile=DIR
        --cdp=URL --cdp-ws=WS
+
+a --profile=DIR you name is kept between runs, so the second run reuses
+cf_clearance and skips the ~30s Cloudflare challenge.
 """
 import base64
 import json
@@ -93,13 +96,12 @@ HEADED = flag('headed')
 JSONOUT = flag('json')
 DIRECT = flag('direct')
 DUMP = flag('dump')
-KEEP = flag('keep')
 BUDGET = int(opt('timeout', '90'))
 PROFILE = opt('profile', None) or tempfile.mkdtemp(prefix='slsolver-')
 PORT = random.randint(9400, 9800)
 CDP_URL = (os.getenv('CDP_URL') or opt('cdp', None) or '').strip() or None
 CDP_WS = (os.getenv('CDP_WS') or opt('cdp-ws', None) or '').strip() or None
-POLL = 0.1
+POLL = 0.06
 
 def enable_vt():
     try:
@@ -385,7 +387,7 @@ class Browser:
                 self.proc.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 self.proc.kill()
-        if not KEEP:
+        if opt('profile', None) is None:
             shutil.rmtree(PROFILE, ignore_errors=True)
 
 SOLVER = r"""(async () => {
@@ -471,10 +473,10 @@ def mediafire_direct(tab, page_url):
                     got = cand
                     if cand.get('size'):
                         break
-                    size_deadline = size_deadline or time.time() + 3
+                    size_deadline = size_deadline or time.time() + 1.5
                     if time.time() > size_deadline:
                         break
-        time.sleep(0.2)
+        time.sleep(0.1)
     if not got:
         return {'error': 'tombol download tidak ketemu'}
     size = got.get('size') or ''
@@ -596,6 +598,20 @@ M2L_PICK = r"""(function(){
 
 NOOPEN = "(function(){try{window.open=function(){return null;};}catch(e){}})()"
 
+# Each task page holds every label behind a 2/7/12s countdown. Halving timers
+# >=1s cuts the ~21s per article to ~10.5s and keeps the real destination.
+# Verified: /2 gives the mcaddon 3/3 runs, /2.5 and /3 fall back to the dead
+# MP3 placeholder, so the server wants roughly 10s of dwell per article.
+M2L_SCALE = r"""(function(){
+  if(window.__slscale){return "already";}
+  window.__slscale=1;
+  var si=window.setInterval, st=window.setTimeout;
+  var f=function(d){return typeof d==="number"&&d>=1000?Math.max(1,Math.round(d/2)):d;};
+  window.setInterval=function(a,d){return si(a,f(d));};
+  window.setTimeout=function(a,d){return st(a,f(d));};
+  return "ok";
+})()"""
+
 def solve_move2link(tab, start_url, chain, budget, total):
     """move2link.co -> Turnstile -> artikel siendu -> step machine UI (klik) lintas
     artikel -> go.move2link.co/?to=... -> tujuan asli. Jalur klik inilah yang bikin
@@ -623,6 +639,10 @@ def solve_move2link(tab, start_url, chain, budget, total):
     chain.append({'step': 'siendu', 'url': st['u']})
     ok('sesi siendu terbuka')
 
+    # Speed: after the challenge is done it is safe to compress the page timers.
+    tab.ev(M2L_SCALE)
+    tab.send('Page.addScriptToEvaluateOnNewDocument', {'source': M2L_SCALE})
+
     # Mobile viewport: this is the layout the task flow expects.
     tab.send('Emulation.setDeviceMetricsOverride',
              {'width': 400, 'height': 900, 'deviceScaleFactor': 2, 'mobile': True})
@@ -633,7 +653,7 @@ def solve_move2link(tab, start_url, chain, budget, total):
     clicks = 0
     last = None
     same = 0
-    deadline = time.time() + 200
+    deadline = time.time() + 150
     while time.time() < deadline:
         s = tab.state() or {}
         u = s.get('u', '')
@@ -664,10 +684,10 @@ def solve_move2link(tab, start_url, chain, budget, total):
             p = {}
         did = p.get('did')
         if did in (None, 'none'):
-            time.sleep(0.45)
+            time.sleep(0.06)
             continue
         if did == 'disabled':
-            time.sleep(0.35)
+            time.sleep(0.08)
             continue
         key = (did, p.get('label'))
         if key == last:
@@ -681,7 +701,7 @@ def solve_move2link(tab, start_url, chain, budget, total):
         clicks += 1
         if clicks % 12 == 0:
             info('%d klik \u00b7 %s' % (clicks, p.get('label') or did))
-        time.sleep(0.45)
+        time.sleep(0.12)
     bad('alur tugas timeout setelah %d klik' % clicks)
     return None
 
@@ -738,6 +758,9 @@ def solve(url, browser=None):
         step(1, total, 'membuka shortlink')
         tab = Tab(browser.cdp)
         tab.send('Network.enable')
+        # Page.enable is required for Page.addScriptToEvaluateOnNewDocument to
+        # apply to later navigations (the task pages after the first article).
+        tab.send('Page.enable')
         start_host = (urlparse(url).hostname or '').lower()
         # Don't block images/fonts on move2link.co - they are needed for Turnstile
         if 'move2link.co' in start_host:

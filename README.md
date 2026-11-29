@@ -1,11 +1,20 @@
 # slsolver
 
-Bypass shortlink sfl.gl / app.khaddavi.net ke tujuan asli (MediaFire, dll).
+Bypass shortlink ke tujuan asli (MediaFire, dll).
+
+## Shortlink yang didukung
+| Input | Provider | Alur |
+|---|---|---|
+| `sfl.gl/...`, `*.safelinku` | SafelinkU | replay api session → verify → go, lalu baca halaman hop |
+| `move2link.co/<slug>` | Move2link | Turnstile + 3 halaman tugas (klik tombol asli), lalu gate `go.move2link.co` |
+| `go.move2link.co/?to=...` | Move2link gate | link beku: tunggu Turnstile, klik Continue to Destination |
+| lainnya | redirect | ikuti rantai redirect sampai URL stabil |
 
 ## Fitur
 - **Destinasi final** — mengembalikan URL tujuan asli dari shortlink
 - **Direct link MediaFire (opsional)** — ambil tautan unduhan langsung tanpa probe HEAD yang membakar token one-shot
 - **Browser warm** — simpan sesi Chrome antara request, job ke-2+ melewati Cloudflare (~3-5s vs ~25s cold)
+- **Cepat di move2link** — timer halaman tugas dipercepat 2x (batas aman gate dwell ~10s/halaman), 98s → ~49s
 - **CLI + Web UI** — pakai lewat terminal atau browser
 
 ## Arsitektur
@@ -46,7 +55,8 @@ Opsi:
 --direct       ambil direct link MediaFire
 --json         output JSON ke stdout
 --timeout=SEC  batas waktu total (default 90)
---profile=DIR  direktori profil Chrome (default temp)
+--profile=DIR  direktori profil Chrome; yang disebut namanya disimpan antar run,
+               jadi run berikutnya pakai cf_clearance lama (~30s lebih cepat)
 --cookies=FILE dump cookies sfl.gl/khaddavi/litetekno ke file JSON
 ```
 
@@ -91,6 +101,8 @@ vercel deploy
 
 ## Catatan Teknis
 - Cloudflare Turnstile di sfl.gl butuh ~20 detik. Browser warm melewatinya lewat `cf_clearance` cookie.
+- Halaman tugas move2link punya countdown 2s/7s/12s per halaman yang murni padding; API sudah selesai sebelum timer habis. Mempercepat timer lebih dari 2x (delay ≥1s dibagi >2) membuat server mengembalikan tujuan placeholder, jadi faktor 2 adalah batas aman.
+- Tombol tugas move2link ada dua jenis: decoy (buka popunder) dan asli. Yang asli selalu punya className mengandung `focus:!ring-`; popunder dimatikan dengan `window.open = noop`.
 - MediaFire juga di belakang Cloudflare → direct link **harus** dibaca dari tab browser hidup, bukan `urllib`. Token di `href` one-shot, jadi jangan HEAD-probe.
 - `slsolver.py` zero-dep (stdlib + subprocess Chrome). Chrome path otomatis deteksi Windows/Linux.
 - Di container root: tambah `--no-sandbox` via env `SLSOLVER_CHROME` atau biarkan auto-deteksi.

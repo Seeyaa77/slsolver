@@ -73,7 +73,7 @@ function ThemeSwitch({theme, setTheme}) {
   )
 }
 
-function InputCard({value, onChange, onSubmit, disabled, direct, setDirect}) {
+function InputCard({value, onChange, onSubmit, disabled, direct, setDirect, support}) {
   return (
     <form onSubmit={onSubmit} style={styles.form}>
       <label style={styles.label}>Link safelink</label>
@@ -83,7 +83,7 @@ function InputCard({value, onChange, onSubmit, disabled, direct, setDirect}) {
           value={value}
           onChange={onChange}
           disabled={disabled}
-          placeholder="https://sfl.gl/... atau https://app.khaddavi.net/..."
+          placeholder="https://sfl.gl/... atau https://move2link.co/..."
           style={styles.input}
           autoComplete="off"
         />
@@ -95,6 +95,19 @@ function InputCard({value, onChange, onSubmit, disabled, direct, setDirect}) {
         <input type="checkbox" checked={direct} onChange={e => setDirect(e.target.checked)} disabled={disabled} />
         <span>Ambil tautan unduhan langsung (MediaFire)</span>
       </label>
+      {support.length > 0 && (
+        <div style={styles.supportRow}>
+          <span style={styles.supportLabel}>Didukung</span>
+          {support.map(s => {
+            const on = value.toLowerCase().includes(s.host)
+            return (
+              <span key={s.host} title={s.note} style={on ? {...styles.chip, ...styles.chipOn} : styles.chip}>
+                {s.host}
+              </span>
+            )
+          })}
+        </div>
+      )}
     </form>
   )
 }
@@ -153,6 +166,18 @@ function ResultCard({result, onCopy, onOpen}) {
         <span style={styles.resLabel}>Host</span>
         <span style={styles.resVal}>{host}</span>
       </div>
+      {result.provider && (
+        <div style={styles.resRow}>
+          <span style={styles.resLabel}>Shortlink</span>
+          <span style={styles.resVal}>{result.provider.name} · {result.provider.kind}</span>
+        </div>
+      )}
+      {result.elapsed != null && (
+        <div style={styles.resRow}>
+          <span style={styles.resLabel}>Waktu</span>
+          <span style={styles.resVal}>{result.elapsed}s</span>
+        </div>
+      )}
       {hasDirect && (
         <>
           <div style={styles.resRow}>
@@ -219,6 +244,7 @@ export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem('sls-theme') || 'espresso')
   const [history, setHistory] = useState(() => JSON.parse(localStorage.getItem('sls-hist') || '[]'))
   const [direct, setDirect] = useState(false)
+  const [support, setSupport] = useState([])
   const [toast, setToast] = useState('')
   const esRef = useRef(null)
   const timerRef = useRef(null)
@@ -227,6 +253,13 @@ export default function App() {
     document.documentElement.setAttribute('data-theme', theme)
     localStorage.setItem('sls-theme', theme)
   }, [theme])
+
+  useEffect(() => {
+    fetch(API + '/api/support')
+      .then(r => r.json())
+      .then(d => { if (Array.isArray(d)) setSupport(d) })
+      .catch(() => {})
+  }, [])
 
   function startTimer() {
     const t0 = Date.now()
@@ -314,7 +347,7 @@ export default function App() {
       </header>
 
       <main style={styles.main}>
-        <InputCard value={url} onChange={e => setUrl(e.target.value)} onSubmit={handleSubmit} disabled={running} direct={direct} setDirect={setDirect} />
+        <InputCard value={url} onChange={e => setUrl(e.target.value)} onSubmit={handleSubmit} disabled={running} direct={direct} setDirect={setDirect} support={support} />
 
         {running && (
           <motion.div initial={{opacity: 0}} animate={{opacity: 1}} style={styles.progressCard}>
@@ -384,6 +417,10 @@ const styles = {
   label: {fontSize: 13, fontWeight: 500, color: 'var(--muted)'},
   inputRow: {display: 'flex', gap: 10},
   directLabel: {display: 'flex', alignItems: 'center', gap: 8, marginTop: 8, fontSize: 13, color: 'var(--muted)', cursor: 'pointer', userSelect: 'none'},
+  supportRow: {display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginTop: 4},
+  supportLabel: {fontSize: 11, fontWeight: 600, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.08, fontFamily: '"Geist Mono", monospace', marginRight: 2},
+  chip: {fontSize: 11, fontFamily: '"Geist Mono", monospace', color: 'var(--dim)', border: '1px solid var(--line-2)', borderRadius: '9999px', padding: '3px 9px'},
+  chipOn: {color: 'var(--accent-ink)', background: 'var(--accent)', borderColor: 'var(--accent)'},
   input: {
     flex: 1, background: 'var(--panel-2)', border: '1px solid var(--line-2)',
     color: 'var(--text)', padding: '12px 14px', borderRadius: 'var(--r-sm)',

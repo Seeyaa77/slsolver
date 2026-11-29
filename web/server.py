@@ -16,6 +16,7 @@ import sys
 import threading
 import time
 import urllib.request
+from urllib.parse import urlparse
 
 from flask import Flask, jsonify, request, send_from_directory
 
@@ -39,6 +40,27 @@ def cors(resp):
     resp.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
     return resp
 
+
+# --------------------------------------------------------------- support
+# Shown in the UI so the input does not look like it accepts anything.
+SUPPORT = [
+    {'host': 'sfl.gl', 'name': 'SafelinkU', 'kind': 'safelink',
+     'note': 'replay api session/verify/go, lalu ikuti halaman hop'},
+    {'host': 'safelinku', 'name': 'SafelinkU', 'kind': 'safelink',
+     'note': 'replay api session/verify/go, lalu ikuti halaman hop'},
+    {'host': 'move2link.co', 'name': 'Move2link', 'kind': 'tugas',
+     'note': 'Turnstile + 3 halaman tugas, lalu gate go.move2link.co'},
+    {'host': 'go.move2link.co', 'name': 'Move2link gate', 'kind': 'gate',
+     'note': 'link beku: klik Continue to Destination'},
+]
+
+def detect(url):
+    host = (urlparse(url).hostname or '').lower()
+    for item in SUPPORT:
+        if item['host'] in host:
+            return item
+    return {'host': host, 'name': 'redirect', 'kind': 'umum',
+            'note': 'ikuti rantai redirect sampai stabil'}
 
 # --------------------------------------------------------------- job store
 REDIS_URL = (os.getenv('UPSTASH_REDIS_REST_URL') or '').rstrip('/')
@@ -103,6 +125,10 @@ def drop_browser():
 
 
 # --------------------------------------------------------------- routes
+@app.get('/api/support')
+def support():
+    return jsonify(SUPPORT)
+
 @app.get('/api/health')
 def health():
     return jsonify(status='ok', warm=WARM['browser'] is not None,
@@ -136,6 +162,7 @@ def solve():
         events.append(ev)
         store_put(job, {'events': list(events), 'done': False})
 
+    t0 = time.time()
     owned = False
     browser = None
     try:
@@ -155,6 +182,8 @@ def solve():
                 pass
         BUSY.release()
 
+    res['provider'] = detect(url)
+    res['elapsed'] = round(time.time() - t0, 1)
     store_put(job, {'events': list(events), 'done': True, 'result': res})
     return jsonify(res)
 
