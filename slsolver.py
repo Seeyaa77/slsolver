@@ -504,10 +504,10 @@ def probe(url):
 def wipe(tab, keep_host):
     """Drop every cookie that is not the shortlink host's.
 
-    A reused profile keeps cf_clearance on the shortlink host, which is what
-    makes a second run skip the ~20s Cloudflare challenge. The article session
-    and XSRF token are stale and would make the replay return nothing, so they
-    go.
+    cf_clearance survives on every host: it is domain-scoped and valid, so a
+    run for another provider no longer throws away the warm browser. The
+    article session and XSRF token are stale and would make the replay return
+    nothing, so they go.
     """
     try:
         cookies = tab.send('Network.getAllCookies').get('cookies', [])
@@ -515,6 +515,8 @@ def wipe(tab, keep_host):
         return 0
     killed = 0
     for c in cookies:
+        if c.get('name') == 'cf_clearance':
+            continue
         if keep_host not in c.get('domain', ''):
             try:
                 tab.send('Network.deleteCookies', {'name': c['name'],
