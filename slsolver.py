@@ -582,17 +582,14 @@ def _sig(tab):
 M2L_PICK = r"""(function(){
   var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
   var bs=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;});
+  var ps=bs.filter(function(x){return (x.className||'').indexOf('focus:!ring-')>=0;});
+  var p=ps[0];
+  if(p && !p.disabled){p.click();return JSON.stringify({did:'P',label:n(p.innerText)});}
   var free=bs.filter(function(x){return n(x.innerText)==='Gratis Dengan Iklan';})[0];
   if(free){free.click();return JSON.stringify({did:'free'});}
   var lanj=bs.filter(function(x){return n(x.innerText)==='Lanjutkan \u2192';})[0];
   if(lanj){lanj.click();return JSON.stringify({did:'lanjut'});}
-  var ps=bs.filter(function(x){return (x.className||'').indexOf('focus:!ring-')>=0;});
-  if(ps.length){
-    var p=ps[0];
-    if(p.disabled){return JSON.stringify({did:'disabled'});}
-    p.click();
-    return JSON.stringify({did:'P',label:n(p.innerText)});
-  }
+  if(p){return JSON.stringify({did:'disabled'});}
   return JSON.stringify({did:'none',btns:bs.map(function(x){return n(x.innerText);}).filter(Boolean).slice(0,14)});
 })()"""
 
