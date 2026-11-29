@@ -1,0 +1,25 @@
+# python
+__pycache__/
+*.py[cod]
+*.so
+.env
+.env.local
+*.log
+*.pid
+
+# node
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# chrome profiles
+slsolver-*/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# test artifacts
+test_*.py
+*.pyc
