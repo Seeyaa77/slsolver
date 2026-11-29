@@ -32,6 +32,20 @@ import urllib.parse
 import urllib.request
 from urllib.parse import urlparse
 
+def decode_jwt_payload(token):
+    """Decode JWT payload (middle part) without verification."""
+    try:
+        parts = token.split('.')
+        if len(parts) != 3:
+            return None
+        payload = parts[1]
+        # base64url decode: add padding, replace -/_, then decode
+        payload += '=' * (-len(payload) % 4)
+        payload = payload.replace('-', '+').replace('_', '/')
+        return json.loads(base64.b64decode(payload))
+    except Exception:
+        return None
+
 CHROME_CANDIDATES = [
     r'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     r'C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe',
@@ -60,23 +74,20 @@ SKIP_HOSTS = ('sfl.gl', 'safelinku', 'khaddavi', 'litetekno', 'google', 'gstatic
               'whatsapp', 'w3.org', 'jsdelivr', 'cdnjs', 'unpkg', 'bootstrapcdn',
               'cloudflare', 'monetag', 'propellerads', 'onclickalgo', 'adsterra')
 
-DEST_RE = re.compile(r"https?://[^\s\"'<>()\\]+")
+DEST_RE = re.compile(r'https?://[^\s\"\'<>()\\]+')
 
 argv = sys.argv[1:]
 flags = [a for a in argv if a.startswith('--')]
 start_url = next((a for a in argv if not a.startswith('--')), None)
 
-
 def flag(name):
     return ('--' + name) in flags
-
 
 def opt(name, default):
     for a in flags:
         if a.startswith('--' + name + '='):
             return a.split('=', 1)[1]
     return default
-
 
 HEADED = flag('headed')
 JSONOUT = flag('json')
@@ -89,7 +100,6 @@ PORT = random.randint(9400, 9800)
 CDP_URL = (os.getenv('CDP_URL') or opt('cdp', None) or '').strip() or None
 CDP_WS = (os.getenv('CDP_WS') or opt('cdp-ws', None) or '').strip() or None
 POLL = 0.1
-
 
 def enable_vt():
     try:
@@ -106,7 +116,6 @@ def enable_vt():
         except Exception:
             pass
 
-
 TTY = sys.stdout.isatty() and not JSONOUT
 enable_vt()
 if TTY:
@@ -120,14 +129,13 @@ BANNER = f"""{C}{B}
    \u2502   \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2551     \u2588\u2588\u2554\u2550\u2550\u2550\u2550\u255d\u2588\u2588\u2554\u2550\u2550\u2550\u2588\u2588\u2557\u2588\u2588\u2551    \u2588\u2588\u2551  \u2502
    \u2502   \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2551     \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2551   \u2588\u2588\u2551\u2588\u2588\u2551 \u2588\u2557 \u2588\u2588\u2551  \u2502
    \u2502   \u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2551     \u255a\u2550\u2550\u2550\u2550\u2588\u2588\u2551\u2588\u2588\u2551   \u2588\u2588\u2551\u2588\u2588\u2551\u2588\u2588\u2588\u2557\u2588\u2588\u2551  \u2502
-   \u2502   \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u255a\u2588\u2588\u2588\u2588\u2588\u2588\u2554\u255d\u255a\u2588\u2588\u2588\u2554\u2588\u2588\u2588\u2554\u255d  \u2502
+   \u2502   \u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2557\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2588\u2551\u255a\u2588\u2588\u2588\u2588\u2588\u2588\u2554\u255d\u255a\u2588\u2588\u2588\u2554\u2588\u2588\u2588\u2554\u255d  \u2502
    \u2502   \u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d\u255a\u2550\u2550\u2550\u2550\u2550\u2550\u255d \u255a\u2550\u2550\u2550\u2550\u2550\u255d  \u255a\u2550\u2550\u255d\u255a\u2550\u2550\u255d   \u2502
    \u2502{R}{C}{B}            safelink bypass  \u00b7  api mode          {R}{C}{B}\u2502
    \u2502{R}{D}                  made by lieyrism                 {R}{C}{B}\u2502
-   \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518{R}
+   \u2514\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2518{R}
 """
 FRAMES = '\u280b\u2819\u2839\u2838\u283c\u2834\u2826\u2827\u2807\u280f'
-
 
 def hook(kind, **kw):
     if HOOK is None:
@@ -137,11 +145,9 @@ def hook(kind, **kw):
     except Exception:
         pass
 
-
 def banner():
     if TTY:
         print(BANNER)
-
 
 def step(n, total, text):
     hook('stage', n=n, total=total, text=text)
@@ -150,21 +156,17 @@ def step(n, total, text):
     else:
         print(f'[{n}/{total}] {text}')
 
-
 def ok(msg):
     hook('ok', text=msg)
     print(f"  {G}\u2714{R} {msg}" if TTY else f'  OK  {msg}', flush=True)
-
 
 def info(msg):
     hook('info', text=msg)
     print(f"  {D}\u00b7 {msg}{R}" if TTY else f'      {msg}', flush=True)
 
-
 def bad(msg):
     hook('bad', text=msg)
     print(f"  {RD}\u2718{R} {msg}" if TTY else f'  ERR {msg}', flush=True)
-
 
 def spin(msg, fn, timeout, interval=POLL):
     t0 = time.time()
@@ -185,7 +187,6 @@ def spin(msg, fn, timeout, interval=POLL):
         sys.stdout.write('\r' + ' ' * (len(msg) + 12) + '\r')
         sys.stdout.flush()
     return None
-
 
 class WS:
     def __init__(self, url):
@@ -264,7 +265,6 @@ class WS:
         except OSError:
             pass
 
-
 class CDP:
     """Browser-level CDP. Commands carry a sessionId to reach a target."""
 
@@ -288,7 +288,6 @@ class CDP:
 
     def close(self):
         self.ws.close()
-
 
 class Tab:
     def __init__(self, cdp):
@@ -322,19 +321,16 @@ class Tab:
         except Exception:
             pass
 
-
 def cdp_endpoint(base, path):
     if '?' in base:
         head, query = base.split('?', 1)
         return head.rstrip('/') + path + '?' + query
     return base.rstrip('/') + path
 
-
 def http_json(url, method='GET'):
     req = urllib.request.Request(url, method=method)
     with urllib.request.urlopen(req, timeout=15) as r:
         return json.loads(r.read().decode())
-
 
 class Browser:
     """One browser, local or remote. Local is spawned and torn down here."""
@@ -392,7 +388,6 @@ class Browser:
         if not KEEP:
             shutil.rmtree(PROFILE, ignore_errors=True)
 
-
 SOLVER = r"""(async () => {
   const ck = (n) => { const m = document.cookie.match(new RegExp('(?:^|; )' + n + '=([^;]*)')); return m ? decodeURIComponent(m[1]) : null; };
   const xsrf = ck('XSRF-TOKEN');
@@ -428,10 +423,8 @@ SOLVER = r"""(async () => {
   return JSON.stringify(out);
 })()"""
 
-
 def skipped(host):
     return any(s in host for s in SKIP_HOSTS)
-
 
 def extract_dest(html):
     for u in DEST_RE.findall(html.replace('\\/', '/')):
@@ -440,7 +433,6 @@ def extract_dest(html):
         if host and not skipped(host):
             return u
     return None
-
 
 MF_EXPR = """(() => {
   const a = document.querySelector('#downloadButton') || document.querySelector('a.input.popsok');
@@ -452,7 +444,6 @@ MF_EXPR = """(() => {
 })()"""
 
 UNITS = {'KB': 1024, 'MB': 1024 ** 2, 'GB': 1024 ** 3}
-
 
 def mediafire_direct(tab, page_url):
     """Read the download href out of the live page.
@@ -499,7 +490,6 @@ def mediafire_direct(tab, page_url):
             'size_text': f'{m.group(1)} {m.group(2).upper()}' if m else None,
             'filename': got.get('name')}
 
-
 def probe(url):
     req = urllib.request.Request(url, method='HEAD', headers={'user-agent': UA})
     try:
@@ -508,7 +498,6 @@ def probe(url):
                     'size': int(h.headers.get('content-length') or 0)}
     except Exception:
         return None
-
 
 def wipe(tab, keep_host):
     """Drop every cookie that is not the shortlink host's.
@@ -535,6 +524,209 @@ def wipe(tab, keep_host):
     return killed
 
 
+M2L_API = 'https://m2l-api.siendu.com/api/v1'
+M2L_CSRF = 'f62i45iojk53j53kjqnfa'
+
+M2L_GOOD = ['Gratis Dengan Iklan', 'Lanjutkan \u2192', 'Lanjutkan', 'Proceed now',
+            'Continue Here', "I'm not a robot", 'Continue', 'Continue Now',
+            'Teruskan', 'Open', 'Tap Here', 'Get Link', 'Go', 'Go on',
+            'Lanjut', 'Buka', 'Klik di Sini', 'Klik']
+
+M2L_PICK = r"""(function(G){
+  var bs=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;});
+  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
+  if(/Waiting\s+\d+\s+seconds/.test(document.body.innerText||'')){return JSON.stringify({wait:true});}
+  var tgt=null,lab=null;
+  for(var i=0;i<G.length;i++){var f=bs.filter(function(x){return n(x.innerText)===G[i];})[0];if(f){tgt=f;lab=G[i];break;}}
+  if(!tgt){return JSON.stringify({btns: bs.map(function(x){return n(x.innerText);}).filter(Boolean).slice(0,18)});}
+  tgt.click();
+  return JSON.stringify({clicked: lab});
+})(%s)"""
+
+M2L_GOOD = ['Gratis Dengan Iklan', 'Lanjutkan \u2192', 'Lanjutkan', 'Proceed now',
+            'Continue Here', "I'm not a robot", 'Continue', 'Continue Now',
+            'Teruskan', 'Open', 'Tap Here', 'Get Link', 'Go', 'Go on',
+            'Lanjut', 'Buka', 'Klik di Sini', 'Klik', 'Access']
+
+# Signature of the current task page: step text, countdown, visible button labels.
+M2L_SIG = r"""(function(){
+  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
+  var bs=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;});
+  var step=(document.body.innerText.match(/Step:\s*\d+\s*\/\s*\d+/i)||[''])[0];
+  var waiting=/Waiting\s+\d+\s+seconds/.test(document.body.innerText||'');
+  return JSON.stringify({step:step, waiting:waiting,
+    btns:bs.map(function(x){return n(x.innerText);}).filter(Boolean)});
+})()"""
+
+M2L_CLICK = r"""(function(L){
+  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
+  var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;})
+        .filter(function(x){return n(x.innerText)===L;})[0];
+  if(!b){return 'no';}
+  b.click();
+  return 'ok';
+})(%s)"""
+
+def _sig(tab):
+    raw = tab.ev(M2L_SIG)
+    try:
+        return json.loads(raw) if raw else {}
+    except ValueError:
+        return {}
+
+# The real step button (component P) always carries the variant ring class
+# "focus:!ring-*"; the decoy ad buttons (component T) never do. So we click by
+# structure, not by label, and the ad popups are neutered.
+M2L_PICK = r"""(function(){
+  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
+  var bs=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;});
+  var free=bs.filter(function(x){return n(x.innerText)==='Gratis Dengan Iklan';})[0];
+  if(free){free.click();return JSON.stringify({did:'free'});}
+  var lanj=bs.filter(function(x){return n(x.innerText)==='Lanjutkan \u2192';})[0];
+  if(lanj){lanj.click();return JSON.stringify({did:'lanjut'});}
+  var ps=bs.filter(function(x){return (x.className||'').indexOf('focus:!ring-')>=0;});
+  if(ps.length){
+    var p=ps[0];
+    if(p.disabled){return JSON.stringify({did:'disabled'});}
+    p.click();
+    return JSON.stringify({did:'P',label:n(p.innerText)});
+  }
+  return JSON.stringify({did:'none',btns:bs.map(function(x){return n(x.innerText);}).filter(Boolean).slice(0,14)});
+})()"""
+
+NOOPEN = "(function(){try{window.open=function(){return null;};}catch(e){}})()"
+
+def solve_move2link(tab, start_url, chain, budget, total):
+    """move2link.co -> Turnstile -> artikel siendu -> step machine UI (klik) lintas
+    artikel -> go.move2link.co/?to=... -> tujuan asli. Jalur klik inilah yang bikin
+    server ngasih file asli; track/finalize langsung (tanpa klik tugas) cuma kasih
+    placeholder mati (MP3)."""
+    import base64
+
+    step(2, total, 'menunggu sesi siendu (setelah Turnstile)')
+
+    def wait_session():
+        s = tab.state()
+        if not s or s['u'].startswith('about:'):
+            return None
+        u = s['u']
+        host = (urlparse(u).hostname or '').lower()
+        if 'siendu.com' in host and '/blog/' in u and 'token=' not in u:
+            if tab.ev("!!(document.cookie.split('; ').find(c=>c.startsWith('SESSION=')))"):
+                return s
+        return None
+
+    st = spin('menunggu sesi siendu', wait_session, 90)
+    if not st:
+        bad('sesi siendu timeout')
+        return None
+    chain.append({'step': 'siendu', 'url': st['u']})
+    ok('sesi siendu terbuka')
+
+    # Mobile viewport: this is the layout the task flow expects.
+    tab.send('Emulation.setDeviceMetricsOverride',
+             {'width': 400, 'height': 900, 'deviceScaleFactor': 2, 'mobile': True})
+    tab.send('Page.addScriptToEvaluateOnNewDocument', {'source': NOOPEN})
+    tab.ev(NOOPEN)
+
+    step(3, total, 'menelusuri halaman tugas (klik)')
+    clicks = 0
+    last = None
+    same = 0
+    deadline = time.time() + 200
+    while time.time() < deadline:
+        s = tab.state() or {}
+        u = s.get('u', '')
+        host = (urlparse(u).hostname or '').lower()
+        if 'go.move2link.co' in host:
+            q = urllib.parse.parse_qs(urlparse(u).query)
+            to = (q.get('to') or [''])[0]
+            dest = None
+            if to:
+                try:
+                    dest = base64.b64decode(to).decode('utf-8', 'replace')
+                except Exception:
+                    dest = None
+            if dest:
+                chain.append({'step': 'go', 'url': u, 'to': dest})
+                ok('tujuan asli: ' + dest)
+                return dest
+            info('go.move2link.co tanpa to, lanjut')
+        if 'mediafire.com' in host:
+            chain.append({'step': 'dest', 'url': u})
+            ok('tujuan: ' + u)
+            return u
+
+        raw = tab.ev(M2L_PICK)
+        try:
+            p = json.loads(raw) if raw else {}
+        except ValueError:
+            p = {}
+        did = p.get('did')
+        if did in (None, 'none'):
+            time.sleep(0.45)
+            continue
+        if did == 'disabled':
+            time.sleep(0.35)
+            continue
+        key = (did, p.get('label'))
+        if key == last:
+            same += 1
+        else:
+            same = 1
+            last = key
+        if same >= 8:
+            info('macet di %s \u00b7 btns=%s' % (key, p.get('btns')))
+            same = 1
+        clicks += 1
+        if clicks % 12 == 0:
+            info('%d klik \u00b7 %s' % (clicks, p.get('label') or did))
+        time.sleep(0.45)
+    bad('alur tugas timeout setelah %d klik' % clicks)
+    return None
+
+def solve_go(tab, chain, total):
+    """go.move2link.co/?to=... -> Turnstile -> klik Continue to Destination
+    -> tujuan (sudah ter-encode di parameter to)."""
+    step(2, total, 'menunggu Turnstile go.move2link.co')
+
+    def gate():
+        s = tab.state()
+        if not s:
+            return None
+        has = tab.ev("(()=>{const b=[...document.querySelectorAll('button')].find(x=>/Continue to Destination|Lanjut|Continue/i.test(x.innerText||''));return !!b})()")
+        return s if has else None
+
+    st = spin('menunggu gate go.move2link', gate, BUDGET)
+    if not st:
+        bad('gate go.move2link timeout')
+        return None
+    chain.append({'step': 'go_gate', 'url': st['u']})
+    ok('gate terbuka')
+
+    step(3, total, 'klik Continue to Destination')
+    clicked = tab.ev("(()=>{const b=[...document.querySelectorAll('button')].find(x=>/Continue to Destination|Lanjut|Continue/i.test(x.innerText||''));if(!b)return 'no';b.scrollIntoView({block:'center'});b.click();return 'ok'})()")
+    if clicked != 'ok':
+        bad('tombol Continue tidak ketemu')
+        return None
+
+    step(4, total, 'menunggu tujuan')
+
+    def done():
+        s = tab.state()
+        if not s:
+            return None
+        host = (urlparse(s['u']).hostname or '').lower()
+        return s if host and host != 'go.move2link.co' else None
+
+    st2 = spin('menunggu tujuan', done, BUDGET)
+    if not st2:
+        bad('tujuan tidak tercapai')
+        return None
+    ok('tujuan: ' + st2['u'])
+    chain.append({'step': 'go_dest', 'url': st2['u']})
+    return st2['u']
+
 def solve(url, browser=None):
     total = 4
     chain = []
@@ -546,12 +738,22 @@ def solve(url, browser=None):
         step(1, total, 'membuka shortlink')
         tab = Tab(browser.cdp)
         tab.send('Network.enable')
-        tab.send('Network.setBlockedURLs', {'urls': BLOCK})
         start_host = (urlparse(url).hostname or '').lower()
+        # Don't block images/fonts on move2link.co - they are needed for Turnstile
+        if 'move2link.co' in start_host:
+            # Only block ads/analytics, allow images/fonts for Turnstile
+            tab.send('Network.setBlockedURLs', {'urls': [u for u in BLOCK if not u.startswith('*.')]})
+        else:
+            tab.send('Network.setBlockedURLs', {'urls': BLOCK})
         wiped = wipe(tab, start_host)
         if wiped:
             info(f'{wiped} cookie lama dibuang \u00b7 cf_clearance dipakai ulang')
         tab.send('Page.navigate', {'url': url})
+        if 'go.move2link.co' in start_host:
+            final = solve_go(tab, chain, total)
+            if final:
+                return _finish(url, chain, final, total, tab)
+            return {'start': url, 'chain': chain, 'final': None, 'direct': None}
 
         def ready():
             s = tab.state()
@@ -573,6 +775,14 @@ def solve(url, browser=None):
             bad('halaman tidak pernah siap \u00b7 ' + (s.get('t') or s.get('u') or '?'))
             return {'start': url, 'chain': chain, 'final': s.get('u'), 'direct': None}
         chain.append({'step': 'load', 'url': st['u']})
+
+        # Check for move2link.co - special handling
+        if 'move2link.co' in start_host:
+            final = solve_move2link(tab, url, chain, BUDGET, total)
+            if final:
+                return _finish(url, chain, final, total, tab)
+            else:
+                return {'start': url, 'chain': chain, 'final': None, 'direct': None}
 
         if not st['x']:
             ok('bukan safelink \u00b7 ' + st['u'])
@@ -638,7 +848,6 @@ def solve(url, browser=None):
         if own:
             browser.close()
 
-
 def _finish(url, chain, final, total, tab):
     step(4, total, 'resolve tautan akhir')
     host = (urlparse(final).hostname or '').lower()
@@ -661,7 +870,6 @@ def _finish(url, chain, final, total, tab):
         else:
             info('host tanpa probe')
     return {'start': url, 'chain': chain, 'final': final, 'direct': direct}
-
 
 def render(result):
     final = result.get('final')
@@ -686,7 +894,6 @@ def render(result):
         if direct and not direct.get('error'):
             print(f"DIRECT {direct['direct']}")
             print(f"       {direct.get('size_text') or '?'}  {direct['filename']}")
-
 
 def main():
     url = start_url
@@ -714,7 +921,6 @@ def main():
         sys.exit('\n  dibatalkan')
     except Exception as exc:
         sys.exit(f'\n  FAIL: {exc}')
-
 
 if __name__ == '__main__':
     main()
