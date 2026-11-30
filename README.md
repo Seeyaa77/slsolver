@@ -8,7 +8,7 @@ Dua provider safelink: **SafelinkU** dan **Move2link**.
 | Input | Provider | Alur |
 |---|---|---|
 | `sfl.gl/...`, `*.safelinku` | SafelinkU | replay api session → verify → go, lalu baca halaman hop |
-| `move2link.co/<slug>` | Move2link | Turnstile + 3 halaman tugas (klik tombol asli), lalu gate `go.move2link.co` |
+| `move2link.co/<slug>` | Move2link | Turnstile + 3 halaman tugas (didiami ~13.5s/halaman), track/finalize dipanggil langsung dari halaman |
 | `go.move2link.co/?to=...` | Move2link gate | link beku: tunggu Turnstile, klik Continue to Destination |
 | lainnya | redirect | ikuti rantai redirect sampai URL stabil |
 
@@ -16,7 +16,7 @@ Dua provider safelink: **SafelinkU** dan **Move2link**.
 - **Destinasi final** — mengembalikan URL tujuan asli dari shortlink
 - **Direct link MediaFire (opsional)** — ambil tautan unduhan langsung tanpa probe HEAD yang membakar token one-shot
 - **Browser warm** — simpan sesi Chrome antara request, job ke-2+ melewati Cloudflare (~9s vs ~24s cold); cf_clearance dipertahankan per host jadi ganti-ganti provider tidak bayar challenge lagi
-- **Cepat di move2link** — timer halaman tugas dipercepat 2x (batas aman gate dwell ~10s/halaman) dan klik tombol asli didahulukan, 98s → ~41-48s
+- **Cepat di move2link** — halaman tugas cuma perlu dibuka dan didiami ~13.5s; tidak ada klik tombol sama sekali, 98s → ~40-44s
 - **CLI + Web UI** — pakai lewat terminal atau browser
 
 ## Arsitektur
@@ -103,8 +103,8 @@ vercel deploy
 
 ## Catatan Teknis
 - Cloudflare Turnstile di sfl.gl butuh ~20 detik. Browser warm melewatinya lewat `cf_clearance` cookie.
-- Halaman tugas move2link punya countdown 2s/7s/12s per halaman yang murni padding; API sudah selesai sebelum timer habis. Mempercepat timer lebih dari 2x (delay ≥1s dibagi >2) membuat server mengembalikan tujuan placeholder, jadi faktor 2 adalah batas aman.
-- Tombol tugas move2link ada dua jenis: decoy (buka popunder) dan asli. Yang asli selalu punya className mengandung `focus:!ring-`; popunder dimatikan dengan `window.open = noop`.
+- Gate move2link diukur, bukan ditebak: server cuma mau melangkahi token kalau halaman tugasnya benar-benar dibuka **dan** didiami. Replay API murni (tanpa buka halaman) selalu dapat tujuan placeholder walau didiami 18s; dengan halaman dibuka, 11.0-11.5s masih gagal 2 dari 6 run, 13.5s stabil. Klik tombol tidak perlu — `PUT /views/track` dan `POST /views/finalize` boleh dipanggil langsung dari halaman artikel.
+- Token move2link adalah JWT HS256 yang ditandatangani server, jadi step tidak bisa dipalsukan atau dilompati; tiga halaman tugas itu wajib, masing-masing ~13.5s.
 - MediaFire juga di belakang Cloudflare → direct link **harus** dibaca dari tab browser hidup, bukan `urllib`. Token di `href` one-shot, jadi jangan HEAD-probe.
 - `slsolver.py` zero-dep (stdlib + subprocess Chrome). Chrome path otomatis deteksi Windows/Linux.
 - Di container root: tambah `--no-sandbox` via env `SLSOLVER_CHROME` atau biarkan auto-deteksi.

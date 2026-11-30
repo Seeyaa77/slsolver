@@ -531,91 +531,16 @@ def wipe(tab, keep_host):
 M2L_API = 'https://m2l-api.siendu.com/api/v1'
 M2L_CSRF = 'f62i45iojk53j53kjqnfa'
 
-M2L_GOOD = ['Gratis Dengan Iklan', 'Lanjutkan \u2192', 'Lanjutkan', 'Proceed now',
-            'Continue Here', "I'm not a robot", 'Continue', 'Continue Now',
-            'Teruskan', 'Open', 'Tap Here', 'Get Link', 'Go', 'Go on',
-            'Lanjut', 'Buka', 'Klik di Sini', 'Klik']
+M2L_DWELL = 13.5
 
-M2L_PICK = r"""(function(G){
-  var bs=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;});
-  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
-  if(/Waiting\s+\d+\s+seconds/.test(document.body.innerText||'')){return JSON.stringify({wait:true});}
-  var tgt=null,lab=null;
-  for(var i=0;i<G.length;i++){var f=bs.filter(function(x){return n(x.innerText)===G[i];})[0];if(f){tgt=f;lab=G[i];break;}}
-  if(!tgt){return JSON.stringify({btns: bs.map(function(x){return n(x.innerText);}).filter(Boolean).slice(0,18)});}
-  tgt.click();
-  return JSON.stringify({clicked: lab});
-})(%s)"""
+def solve_move2link(tab, chain, total):
+    """move2link.co -> Turnstile -> artikel siendu -> go.move2link.co -> tujuan asli.
 
-M2L_GOOD = ['Gratis Dengan Iklan', 'Lanjutkan \u2192', 'Lanjutkan', 'Proceed now',
-            'Continue Here', "I'm not a robot", 'Continue', 'Continue Now',
-            'Teruskan', 'Open', 'Tap Here', 'Get Link', 'Go', 'Go on',
-            'Lanjut', 'Buka', 'Klik di Sini', 'Klik', 'Access']
-
-# Signature of the current task page: step text, countdown, visible button labels.
-M2L_SIG = r"""(function(){
-  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
-  var bs=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;});
-  var step=(document.body.innerText.match(/Step:\s*\d+\s*\/\s*\d+/i)||[''])[0];
-  var waiting=/Waiting\s+\d+\s+seconds/.test(document.body.innerText||'');
-  return JSON.stringify({step:step, waiting:waiting,
-    btns:bs.map(function(x){return n(x.innerText);}).filter(Boolean)});
-})()"""
-
-M2L_CLICK = r"""(function(L){
-  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
-  var b=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;})
-        .filter(function(x){return n(x.innerText)===L;})[0];
-  if(!b){return 'no';}
-  b.click();
-  return 'ok';
-})(%s)"""
-
-def _sig(tab):
-    raw = tab.ev(M2L_SIG)
-    try:
-        return json.loads(raw) if raw else {}
-    except ValueError:
-        return {}
-
-# The real step button (component P) always carries the variant ring class
-# "focus:!ring-*"; the decoy ad buttons (component T) never do. So we click by
-# structure, not by label, and the ad popups are neutered.
-M2L_PICK = r"""(function(){
-  var n=function(t){return (t||'').replace(/\s+/g,' ').trim();};
-  var bs=[].slice.call(document.querySelectorAll('button')).filter(function(x){return x.offsetParent!==null;});
-  var ps=bs.filter(function(x){return (x.className||'').indexOf('focus:!ring-')>=0;});
-  var p=ps[0];
-  if(p && !p.disabled){p.click();return JSON.stringify({did:'P',label:n(p.innerText)});}
-  var free=bs.filter(function(x){return n(x.innerText)==='Gratis Dengan Iklan';})[0];
-  if(free){free.click();return JSON.stringify({did:'free'});}
-  var lanj=bs.filter(function(x){return n(x.innerText)==='Lanjutkan \u2192';})[0];
-  if(lanj){lanj.click();return JSON.stringify({did:'lanjut'});}
-  if(p){return JSON.stringify({did:'disabled'});}
-  return JSON.stringify({did:'none',btns:bs.map(function(x){return n(x.innerText);}).filter(Boolean).slice(0,14)});
-})()"""
-
-NOOPEN = "(function(){try{window.open=function(){return null;};}catch(e){}})()"
-
-# Each task page holds every label behind a 2/7/12s countdown. Halving timers
-# >=1s cuts the ~21s per article to ~10.5s and keeps the real destination.
-# Verified: /2 gives the mcaddon 3/3 runs, /2.5 and /3 fall back to the dead
-# MP3 placeholder, so the server wants roughly 10s of dwell per article.
-M2L_SCALE = r"""(function(){
-  if(window.__slscale){return "already";}
-  window.__slscale=1;
-  var si=window.setInterval, st=window.setTimeout;
-  var f=function(d){return typeof d==="number"&&d>=1000?Math.max(1,Math.round(d/2)):d;};
-  window.setInterval=function(a,d){return si(a,f(d));};
-  window.setTimeout=function(a,d){return st(a,f(d));};
-  return "ok";
-})()"""
-
-def solve_move2link(tab, start_url, chain, budget, total):
-    """move2link.co -> Turnstile -> artikel siendu -> step machine UI (klik) lintas
-    artikel -> go.move2link.co/?to=... -> tujuan asli. Jalur klik inilah yang bikin
-    server ngasih file asli; track/finalize langsung (tanpa klik tugas) cuma kasih
-    placeholder mati (MP3)."""
+    Tiap token baru boleh dilangkahi setelah halaman tugasnya benar-benar
+    dimuat dan didiami ~11.5 detik; server menghitung sendiri dan 11.0s masih
+    dikasih tujuan placeholder. Klik tombol tidak perlu: track/finalize
+    dipanggil langsung dari halaman artikel.
+    """
     import base64
 
     step(2, total, 'menunggu sesi siendu (setelah Turnstile)')
@@ -638,70 +563,75 @@ def solve_move2link(tab, start_url, chain, budget, total):
     chain.append({'step': 'siendu', 'url': st['u']})
     ok('sesi siendu terbuka')
 
-    # Speed: after the challenge is done it is safe to compress the page timers.
-    tab.ev(M2L_SCALE)
-    tab.send('Page.addScriptToEvaluateOnNewDocument', {'source': M2L_SCALE})
+    def token():
+        return tab.ev("(document.cookie.split('; ').find(c=>c.startsWith('SESSION='))||'').slice(8)")
 
-    # Mobile viewport: this is the layout the task flow expects.
-    tab.send('Emulation.setDeviceMetricsOverride',
-             {'width': 400, 'height': 900, 'deviceScaleFactor': 2, 'mobile': True})
-    tab.send('Page.addScriptToEvaluateOnNewDocument', {'source': NOOPEN})
-    tab.ev(NOOPEN)
-
-    step(3, total, 'menelusuri halaman tugas (klik)')
-    clicks = 0
-    last = None
-    same = 0
-    deadline = time.time() + 150
-    while time.time() < deadline:
-        s = tab.state() or {}
-        u = s.get('u', '')
-        host = (urlparse(u).hostname or '').lower()
-        if 'go.move2link.co' in host:
-            q = urllib.parse.parse_qs(urlparse(u).query)
-            to = (q.get('to') or [''])[0]
-            dest = None
-            if to:
-                try:
-                    dest = base64.b64decode(to).decode('utf-8', 'replace')
-                except Exception:
-                    dest = None
-            if dest:
-                chain.append({'step': 'go', 'url': u, 'to': dest})
-                ok('tujuan asli: ' + dest)
-                return dest
-            info('go.move2link.co tanpa to, lanjut')
-        if 'mediafire.com' in host:
-            chain.append({'step': 'dest', 'url': u})
-            ok('tujuan: ' + u)
-            return u
-
-        raw = tab.ev(M2L_PICK)
+    def api(path, method, body):
+        js = ("(async()=>{try{const r=await fetch(%r,{method:%r,headers:"
+              "{'content-type':'application/json'},body:JSON.stringify(%s)});"
+              "return JSON.stringify({code:r.status,body:await r.text()})}"
+              "catch(e){return JSON.stringify({code:0,body:String(e)})}})()"
+              % (M2L_API + path, method, json.dumps(body)))
+        raw = tab.ev(js)
         try:
-            p = json.loads(raw) if raw else {}
+            return json.loads(raw or '{}')
         except ValueError:
-            p = {}
-        did = p.get('did')
-        if did in (None, 'none'):
-            time.sleep(0.06)
-            continue
-        if did == 'disabled':
-            time.sleep(0.08)
-            continue
-        key = (did, p.get('label'))
-        if key == last:
-            same += 1
-        else:
-            same = 1
-            last = key
-        if same >= 8:
-            info('macet di %s \u00b7 btns=%s' % (key, p.get('btns')))
-            same = 1
-        clicks += 1
-        if clicks % 12 == 0:
-            info('%d klik \u00b7 %s' % (clicks, p.get('label') or did))
-        time.sleep(0.12)
-    bad('alur tugas timeout setelah %d klik' % clicks)
+            return {'code': -1, 'body': raw}
+
+    def article():
+        s = tab.state()
+        if not s:
+            return None
+        u = s['u']
+        host = (urlparse(u).hostname or '').lower()
+        if 'siendu.com' in host and '/blog/' in u and 'token=' not in u:
+            return s
+        return None
+
+    t = token()
+    payload = decode_jwt_payload(t) or {}
+    if not payload:
+        bad('token siendu tidak terbaca')
+        return None
+
+    step(3, total, 'menelusuri halaman tugas')
+    loaded = time.time()
+    for _ in range(6):
+        pstep = int(payload.get('step', 0))
+        mx = int(payload.get('max_step', 3))
+        wait = M2L_DWELL - (time.time() - loaded)
+        if wait > 0:
+            time.sleep(wait)
+        if pstep >= mx - 1:
+            r = api('/views/finalize', 'POST',
+                    {'imps': [], 'token': t, 'csrf_token': M2L_CSRF})
+            try:
+                dest = (json.loads(r.get('body') or '{}').get('data') or {}).get('redirect_url')
+            except ValueError:
+                dest = None
+            if not dest:
+                bad('finalize gagal: ' + str(r.get('body'))[:120])
+                return None
+            chain.append({'step': 'api', 'url': dest})
+            ok('tujuan asli: ' + dest)
+            return dest
+        r = api('/views/track', 'PUT', {'token': t, 'csrf_token': M2L_CSRF, 'imps': []})
+        try:
+            t = ((json.loads(r.get('body') or '{}').get('data') or {}).get('token')) or t
+            payload = decode_jwt_payload(t) or payload
+        except ValueError:
+            bad('track gagal: ' + str(r.get('body'))[:120])
+            return None
+        loc = (payload.get('country_code') or 'ID').lower()
+        nxt = ('https://topic.siendu.com/%s/random?locale=%s&token=%s&step=%s'
+               % (loc, loc, t, payload.get('step')))
+        tab.send('Page.navigate', {'url': nxt})
+        st2 = spin('menunggu halaman tugas ' + str(payload.get('step')), article, 25)
+        if not st2:
+            bad('halaman tugas ' + str(payload.get('step')) + ' tidak termuat')
+            return None
+        loaded = time.time()
+    bad('rantai tugas tidak selesai')
     return None
 
 def solve_go(tab, chain, total):
@@ -800,7 +730,7 @@ def solve(url, browser=None):
 
         # Check for move2link.co - special handling
         if 'move2link.co' in start_host:
-            final = solve_move2link(tab, url, chain, BUDGET, total)
+            final = solve_move2link(tab, chain, total)
             if final:
                 return _finish(url, chain, final, total, tab)
             else:
